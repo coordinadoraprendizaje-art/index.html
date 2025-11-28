@@ -1,0 +1,565 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>La Mazmorra del Dragón - Capacitación Oui</title>
+    
+    <!-- Librerías Externas (CDNs estables) -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700;900&family=Lato:wght@400;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+
+    <style>
+        :root {
+            --dragon-red: #e74c3c;
+            --gold: #f1c40f;
+            --dungeon-bg: #1a0b0b;
+            --stone: #2c3e50;
+        }
+
+        body {
+            font-family: 'Lato', sans-serif;
+            background-color: var(--dungeon-bg);
+            /* Fondo oscuro dramático */
+            background-image: radial-gradient(circle at 50% 50%, #2c1515 0%, #000000 100%);
+            color: #ecf0f1;
+            overflow: hidden;
+            user-select: none;
+        }
+
+        h1, h2, h3, .rpg-font {
+            font-family: 'Cinzel', serif;
+        }
+
+        /* Marcos y Cartas Estilo RPG - Con Textura Real Restaurada */
+        .scroll-paper {
+            background-color: #e3d2b4; /* Color base por si falla la imagen */
+            /* Textura de papel viejo */
+            background-image: url('https://www.transparenttextures.com/patterns/aged-paper.png');
+            color: #2c3e50;
+            box-shadow: inset 0 0 60px rgba(93, 64, 55, 0.4), 0 20px 40px rgba(0,0,0,0.8);
+            border: 4px solid #5d4037;
+            border-radius: 8px;
+            position: relative;
+        }
+        
+        /* Líneas decorativas arriba y abajo del pergamino */
+        .scroll-paper::before, .scroll-paper::after {
+            content: '';
+            position: absolute;
+            left: 20px; right: 20px;
+            height: 2px;
+            background: rgba(93, 64, 55, 0.4);
+        }
+        .scroll-paper::before { top: 15px; }
+        .scroll-paper::after { bottom: 15px; }
+
+        /* Botones de Opción (Escudos) */
+        .option-btn {
+            background: linear-gradient(to bottom, #34495e, #2c3e50);
+            border: 2px solid #7f8c8d;
+            color: #ecf0f1;
+            transition: all 0.2s;
+            text-shadow: 1px 1px 2px black;
+        }
+        
+        .option-btn:hover:not(.disabled) {
+            transform: scale(1.02);
+            border-color: var(--gold);
+            box-shadow: 0 0 15px var(--gold);
+            z-index: 10;
+        }
+
+        /* Animaciones de Batalla */
+        .damage-shake { animation: shake 0.5s cubic-bezier(.36,.07,.19,.97) both; }
+        .attack-anim { animation: lunge 0.3s forwards; }
+        .fade-in { animation: fadeIn 1s ease-in; }
+        .bounce-in { animation: bounceIn 0.6s cubic-bezier(0.68, -0.55, 0.265, 1.55) both; }
+
+        @keyframes shake {
+            10%, 90% { transform: translate3d(-2px, 0, 0); }
+            20%, 80% { transform: translate3d(4px, 0, 0); }
+            30%, 50%, 70% { transform: translate3d(-6px, 0, 0); }
+            40%, 60% { transform: translate3d(6px, 0, 0); }
+        }
+
+        @keyframes lunge {
+            0% { transform: scale(1); }
+            50% { transform: scale(0.9); }
+            100% { transform: scale(1); }
+        }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+        
+        @keyframes bounceIn {
+            0% { transform: scale(0.3); opacity: 0; }
+            50% { transform: scale(1.05); opacity: 1; }
+            70% { transform: scale(0.9); }
+            100% { transform: scale(1); opacity: 1; }
+        }
+
+        /* Efecto de Fuego (Partículas CSS) */
+        .ember {
+            position: absolute;
+            width: 4px; height: 4px;
+            background: #e74c3c;
+            border-radius: 50%;
+            box-shadow: 0 0 10px #e67e22;
+            animation: rise 4s linear infinite;
+            opacity: 0;
+            pointer-events: none;
+        }
+        @keyframes rise {
+            0% { opacity: 1; transform: translateY(110vh) scale(1); }
+            100% { opacity: 0; transform: translateY(-10vh) scale(0); }
+        }
+    </style>
+</head>
+<body class="h-screen w-full flex items-center justify-center p-4">
+
+    <!-- Efecto de ascuas de fondo -->
+    <div id="embers-container" class="absolute inset-0 pointer-events-none z-0 overflow-hidden"></div>
+
+    <!-- PANTALLA INICIO -->
+    <div id="screen-start" class="scroll-paper w-full max-w-2xl p-12 text-center flex flex-col items-center gap-6 z-10 fade-in">
+        <div class="text-6xl text-red-800 mb-2 drop-shadow-md">
+            <i class="fa-solid fa-dragon"></i>
+        </div>
+        <h1 class="text-5xl font-black text-red-900 tracking-tighter uppercase drop-shadow-sm rpg-font">
+            La Mazmorra Oui
+        </h1>
+        <div class="h-1 w-32 bg-red-900 mx-auto opacity-50"></div>
+        <p class="text-gray-800 text-lg italic font-serif">
+            "Demuestra tus conocimientos sobre productos y comisiones para vencer a la bestia."
+        </p>
+        <button onclick="startGame()" class="mt-8 px-8 py-3 bg-red-900 text-yellow-100 border-2 border-yellow-600 rounded shadow-[0_5px_0_rgb(60,10,10)] active:shadow-none active:translate-y-1 hover:bg-red-800 transition-colors text-xl font-bold rpg-font uppercase tracking-widest">
+            Iniciar Reto
+        </button>
+    </div>
+
+    <!-- PANTALLA BATALLA (JUEGO) -->
+    <div id="screen-game" class="w-full max-w-6xl h-full max-h-[850px] hidden flex-col z-10 relative">
+        
+        <!-- HUD SUPERIOR (Barra de Vida Dragón) -->
+        <div class="flex items-center justify-between bg-black/60 p-4 rounded-b-xl border-b border-red-900 mb-4 backdrop-blur-sm shadow-lg">
+            <div class="flex items-center gap-4 w-full">
+                <div class="text-4xl text-red-600 animate-pulse"><i class="fa-solid fa-dragon"></i></div>
+                <div class="w-full flex flex-col gap-1">
+                    <div class="flex justify-between text-xs text-red-300 font-bold uppercase tracking-wider">
+                        <span>Dragón Guardián</span>
+                        <span>HP</span>
+                    </div>
+                    <div class="w-full bg-gray-900 h-6 rounded border border-gray-700 relative overflow-hidden">
+                        <div id="boss-hp-bar" class="h-full bg-gradient-to-r from-red-900 via-red-600 to-red-500 transition-all duration-700 shadow-[0_0_10px_rgba(231,76,60,0.5)]" style="width: 100%"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ESCENARIO -->
+        <div class="flex-1 flex flex-col md:flex-row gap-6 items-stretch min-h-0 overflow-hidden">
+            
+            <!-- Zona Visual (Izquierda/Arriba) -->
+            <div class="flex-1 flex items-center justify-center relative bg-black/20 rounded-lg border border-white/5 p-4 min-h-[250px]">
+                <!-- El Enemigo -->
+                <div id="enemy-sprite" class="text-[10rem] md:text-[12rem] text-red-600 drop-shadow-[0_0_35px_rgba(255,0,0,0.4)] transition-transform duration-200">
+                    <i class="fa-solid fa-dragon"></i>
+                </div>
+                <!-- Efecto de daño -->
+                <div id="damage-text" class="absolute text-7xl font-black text-yellow-400 opacity-0 transition-all rpg-font stroke-black" style="transform: translateY(-50px); text-shadow: 2px 2px 0 #000;">
+                    -100
+                </div>
+            </div>
+
+            <!-- Zona de Pregunta (Derecha/Abajo) - Estilo Pergamino -->
+            <div class="flex-1 scroll-paper p-6 md:p-10 flex flex-col justify-center overflow-y-auto shadow-2xl">
+                <div class="flex justify-between text-red-900/60 font-bold text-xs uppercase mb-6 tracking-widest border-b border-red-900/20 pb-2">
+                    <span>Nivel <span id="current-lvl">1</span> / <span id="total-lvl">10</span></span>
+                    <span>Tu Turno</span>
+                </div>
+
+                <h2 id="question-text" class="text-xl md:text-2xl font-bold text-gray-900 mb-8 leading-snug rpg-font">
+                    <!-- Pregunta aquí -->
+                </h2>
+
+                <div id="options-grid" class="flex flex-col gap-3">
+                    <!-- Opciones aquí -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL FEEDBACK (Resultado del ataque) -->
+    <div id="feedback-modal" class="absolute inset-0 bg-black/80 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="scroll-paper max-w-md w-full p-8 text-center animate-bounce-in shadow-2xl">
+            <div id="feedback-icon" class="text-7xl mb-4 drop-shadow-md"></div>
+            <h2 id="feedback-title" class="text-3xl font-black rpg-font mb-3 uppercase tracking-wide"></h2>
+            <p id="feedback-msg" class="text-gray-800 font-medium text-lg mb-8 leading-relaxed"></p>
+            <button onclick="nextTurn()" class="w-full px-6 py-3 bg-gray-800 text-white font-bold rounded-lg hover:bg-black transition border-2 border-gray-600 shadow-lg active:scale-95">
+                CONTINUAR
+            </button>
+        </div>
+    </div>
+
+    <!-- PANTALLA VICTORIA -->
+    <div id="screen-win" class="hidden absolute inset-0 z-50 bg-black/95 flex flex-col items-center justify-center text-center p-8">
+        <div class="text-yellow-500 text-8xl mb-6 animate-bounce drop-shadow-[0_0_25px_rgba(241,196,15,0.6)]">
+            <i class="fa-brands fa-fort-awesome"></i>
+        </div>
+        <h1 class="text-5xl md:text-7xl font-black text-yellow-500 rpg-font mb-4 text-shadow-gold tracking-widest">
+            ¡VICTORIA!
+        </h1>
+        <p class="text-gray-300 text-xl max-w-xl mb-8 font-light">
+            Has demostrado ser un experto en Oui. ¡Estás listo para vender!
+        </p>
+        <div class="text-3xl text-white font-bold mb-8 border border-yellow-600/50 p-6 rounded-xl bg-yellow-900/20 backdrop-blur-md">
+            Puntuación Final: <span id="final-score" class="text-yellow-400">0</span>
+        </div>
+        <button onclick="location.reload()" class="px-10 py-4 bg-gradient-to-r from-yellow-700 to-yellow-600 text-white font-bold text-xl rounded shadow-lg hover:from-yellow-600 hover:to-yellow-500 transition transform hover:-translate-y-1">
+            Jugar de Nuevo
+        </button>
+    </div>
+
+    <!-- PANTALLA DERROTA -->
+    <div id="screen-lose" class="hidden absolute inset-0 z-50 bg-red-950/95 flex flex-col items-center justify-center text-center p-8">
+        <div class="text-red-600 text-8xl mb-6 drop-shadow-[0_0_25px_rgba(231,76,60,0.6)]">
+            <i class="fa-solid fa-skull"></i>
+        </div>
+        <h1 class="text-6xl font-black text-red-500 rpg-font mb-4 tracking-widest">
+            HAS CAÍDO
+        </h1>
+        <p class="text-red-200 text-xl mb-8 max-w-md">
+            Te faltó conocimiento para vencer. Repasa el manual e inténtalo de nuevo.
+        </p>
+        <button onclick="location.reload()" class="px-10 py-4 border-2 border-red-600 text-red-500 font-bold rounded hover:bg-red-600 hover:text-white transition uppercase tracking-wide">
+            Reintentar
+        </button>
+    </div>
+
+    <script>
+        // =========================================================
+        // ⚔️ CONFIGURACIÓN DE LA MAZMORRA (DATOS OUI) ⚔️
+        // =========================================================
+        
+        const dungeonData = [
+            {
+                question: "¿Cuál es la misión de Oui según el manual?",
+                options: [
+                    "Vender más teléfonos que nadie",
+                    "Conectar a México", // Correcta (0)
+                    "Ser la red más barata",
+                    "Competir con bancos"
+                ],
+                correct: 1,
+                feedback: "¡Ataque certero! La misión fundamental es conectar a México."
+            },
+            {
+                question: "¿Qué incluye la oferta 'Oui Pack'?",
+                options: [
+                    "Equipo + servicio incluido por 52 semanas", // Correcta (0)
+                    "Solo datos ilimitados",
+                    "Un seguro de vida",
+                    "Solo el chip con saldo"
+                ],
+                correct: 0,
+                feedback: "¡Golpe crítico! Oui Pack te da el equipo y el servicio por un año en el mismo abono."
+            },
+            {
+                question: "¿Cuántos datos semanales ofrece el 'Plan Básico'?",
+                options: [
+                    "Hasta 500 MB",
+                    "Hasta 1 GB",
+                    "Hasta 2 GB", // Correcta (2)
+                    "Ilimitados"
+                ],
+                correct: 2,
+                feedback: "¡Bien jugado! El Plan Básico ofrece hasta 2 GB por semana."
+            },
+            {
+                question: "¿En cuánto tiempo queda lista la portabilidad con Oui?",
+                options: [
+                    "72 horas",
+                    "48 horas",
+                    "24 horas", // Correcta (2)
+                    "Inmediatamente"
+                ],
+                correct: 2,
+                feedback: "¡Rápido y preciso! La portabilidad queda lista en 24 horas."
+            },
+            {
+                question: "¿Qué beneficio obtiene el cliente al descargar la App Oui?",
+                options: [
+                    "100 pesos de saldo",
+                    "1 GB de regalo sin vencimiento", // Correcta (1)
+                    "Llamadas internacionales gratis",
+                    "Un tono de llamada"
+                ],
+                correct: 1,
+                feedback: "¡Excelente! Al instalar la App y registrarse, reciben 1 GB de regalo."
+            },
+            {
+                question: "¿Cómo se clasifica un promotor con más de 10 semanas?",
+                options: [
+                    "Nuevo",
+                    "En Maduración",
+                    "Maduro", // Correcta (2)
+                    "Veterano"
+                ],
+                correct: 2,
+                feedback: "¡Correcto! Después de 10 semanas se considera un promotor Maduro."
+            },
+            {
+                question: "¿Qué acelerador de ganancias aplica al vender 8 o más planes?",
+                options: [
+                    "+10%",
+                    "+25%",
+                    "+50%", // Correcta (2)
+                    "+100%"
+                ],
+                correct: 2,
+                feedback: "¡Combo Máximo! A partir de 8 planes ganas un 50% extra sobre la tarifa variable."
+            },
+            {
+                question: "¿En qué botón del sistema Epos debe registrarse el promotor para vender?",
+                options: [
+                    "TK",
+                    "ABIERTA V", // Correcta (1)
+                    "LOGENTI",
+                    "OUI MOVIL"
+                ],
+                correct: 1,
+                feedback: "¡Vital! Si no se registran en 'ABIERTA V', no pueden realizar ventas."
+            },
+            {
+                question: "¿Qué día se realiza el corte de nómina semanal?",
+                options: [
+                    "Viernes",
+                    "Sábado",
+                    "Domingo", // Correcta (2)
+                    "Lunes"
+                ],
+                correct: 2,
+                feedback: "¡Exacto! La semana laboral contempla hasta el domingo."
+            },
+            {
+                question: "¿Cuál es la comisión base por vender un Accesorio?",
+                options: [
+                    "$10",
+                    "$20",
+                    "$38", // Correcta (2)
+                    "$50"
+                ],
+                correct: 2,
+                feedback: "¡Ataque exitoso! Ganas $38 por cada venta de accesorios."
+            }
+        ];
+
+        // =========================================================
+        // ⚙️ MOTOR DEL JUEGO
+        // =========================================================
+
+        let currentTurn = 0;
+        let score = 0;
+        let dragonHP = 100;
+        const damagePerHit = 100 / dungeonData.length;
+
+        // DOM Elements
+        const screens = {
+            start: document.getElementById('screen-start'),
+            game: document.getElementById('screen-game'),
+            win: document.getElementById('screen-win'),
+            lose: document.getElementById('screen-lose')
+        };
+        const modal = document.getElementById('feedback-modal');
+
+        // Sounds (Synthesized)
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        
+        function playSound(type) {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            
+            if (type === 'sword') {
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(600, audioCtx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(100, audioCtx.currentTime + 0.3);
+                gain.gain.setValueAtTime(0.3, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.3);
+            } else if (type === 'hit') {
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(100, audioCtx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.2);
+                gain.gain.setValueAtTime(0.5, audioCtx.currentTime);
+            } else if (type === 'miss') {
+                osc.type = 'square';
+                osc.frequency.setValueAtTime(150, audioCtx.currentTime);
+                osc.frequency.linearRampToValueAtTime(100, audioCtx.currentTime + 0.4);
+                gain.gain.setValueAtTime(0.2, audioCtx.currentTime);
+                gain.gain.linearRampToValueAtTime(0, audioCtx.currentTime + 0.4);
+            }
+
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start();
+            osc.stop(audioCtx.currentTime + 0.5);
+        }
+
+        function startGame() {
+            screens.start.style.display = 'none';
+            screens.game.style.display = 'flex';
+            screens.game.classList.add('fade-in');
+            document.getElementById('total-lvl').innerText = dungeonData.length;
+            loadLevel();
+        }
+
+        function loadLevel() {
+            const data = dungeonData[currentTurn];
+            
+            // Update UI
+            document.getElementById('current-lvl').innerText = currentTurn + 1;
+            document.getElementById('question-text').innerText = data.question;
+            
+            // Options
+            const grid = document.getElementById('options-grid');
+            grid.innerHTML = '';
+            
+            data.options.forEach((opt, idx) => {
+                const btn = document.createElement('button');
+                btn.className = 'option-btn w-full p-4 text-left font-bold rounded relative overflow-hidden group border border-gray-500';
+                btn.innerHTML = `
+                    <span class="inline-block w-8 text-center text-yellow-500 mr-2 border-r border-gray-500 group-hover:text-white transition-colors text-lg">${String.fromCharCode(65+idx)}</span>
+                    <span class="text-sm md:text-base">${opt}</span>
+                `;
+                btn.onclick = () => attack(idx);
+                grid.appendChild(btn);
+            });
+        }
+
+        function attack(selectedIdx) {
+            const data = dungeonData[currentTurn];
+            const enemy = document.getElementById('enemy-sprite');
+            const damageTxt = document.getElementById('damage-text');
+            
+            // Disable buttons
+            const btns = document.querySelectorAll('.option-btn');
+            btns.forEach(b => b.classList.add('disabled', 'opacity-50', 'cursor-not-allowed'));
+
+            if (selectedIdx === data.correct) {
+                // Acierto
+                playSound('sword');
+                setTimeout(() => playSound('hit'), 150);
+                
+                // Animación daño enemigo
+                enemy.classList.add('damage-shake', 'text-white');
+                setTimeout(() => enemy.classList.remove('damage-shake', 'text-white'), 500);
+                
+                // Texto de daño flotante
+                damageTxt.innerText = `-${Math.round(damagePerHit)}`;
+                damageTxt.style.opacity = 1;
+                damageTxt.style.transform = "translateY(-100px) scale(1.5)";
+                setTimeout(() => {
+                    damageTxt.style.opacity = 0;
+                    damageTxt.style.transform = "translateY(-50px) scale(1)";
+                }, 1000);
+
+                // Bajar vida
+                dragonHP -= damagePerHit;
+                if (dragonHP < 0) dragonHP = 0;
+                document.getElementById('boss-hp-bar').style.width = `${dragonHP}%`;
+
+                score += 1000;
+                
+                // Confetti dorado
+                confetti({
+                    particleCount: 50,
+                    spread: 60,
+                    colors: ['#f1c40f', '#e67e22'],
+                    shapes: ['square'],
+                    origin: { y: 0.6 }
+                });
+
+                showModal(true, data.feedback);
+
+            } else {
+                // Fallo
+                playSound('miss');
+                // Shake pantalla
+                document.body.style.transform = "translateX(5px)";
+                setTimeout(() => document.body.style.transform = "translateX(0)", 100);
+                
+                score -= 200;
+                showModal(false, "El dragón bloqueó tu ataque. " + data.feedback);
+            }
+        }
+
+        function showModal(win, msg) {
+            setTimeout(() => {
+                modal.classList.remove('hidden');
+                const icon = document.getElementById('feedback-icon');
+                const title = document.getElementById('feedback-title');
+                
+                if (win) {
+                    icon.innerHTML = '<i class="fa-solid fa-burst text-yellow-500"></i>';
+                    title.innerText = "¡GOLPE CRÍTICO!";
+                    title.className = "text-3xl font-bold rpg-font mb-2 text-yellow-700";
+                } else {
+                    icon.innerHTML = '<i class="fa-solid fa-shield-halved text-gray-500"></i>';
+                    title.innerText = "BLOQUEADO";
+                    title.className = "text-3xl font-bold rpg-font mb-2 text-gray-600";
+                }
+                document.getElementById('feedback-msg').innerText = msg;
+            }, 800);
+        }
+
+        function nextTurn() {
+            modal.classList.add('hidden');
+            currentTurn++;
+            
+            if (currentTurn < dungeonData.length) {
+                loadLevel();
+            } else {
+                // Fin del juego
+                screens.game.style.display = 'none';
+                document.getElementById('final-score').innerText = score;
+                
+                if (score > 0) {
+                    screens.win.classList.remove('hidden');
+                    screens.win.classList.add('fade-in');
+                    launchVictoryFireworks();
+                } else {
+                    screens.lose.classList.remove('hidden');
+                    screens.lose.classList.add('fade-in');
+                }
+            }
+        }
+
+        function launchVictoryFireworks() {
+            var duration = 3 * 1000;
+            var animationEnd = Date.now() + duration;
+            var defaults = { startVelocity: 30, spread: 360, ticks: 60, zIndex: 0 };
+            var interval = setInterval(function() {
+                var timeLeft = animationEnd - Date.now();
+                if (timeLeft <= 0) return clearInterval(interval);
+                var particleCount = 50 * (timeLeft / duration);
+                confetti(Object.assign({}, defaults, { particleCount, origin: { x: Math.random(), y: Math.random() - 0.2 } }));
+            }, 250);
+        }
+
+        // Crear ascuas de fondo
+        function createEmbers() {
+            const container = document.getElementById('embers-container');
+            for(let i=0; i<30; i++) {
+                const ember = document.createElement('div');
+                ember.classList.add('ember');
+                ember.style.left = Math.random() * 100 + 'vw';
+                ember.style.animationDuration = (Math.random() * 3 + 2) + 's';
+                ember.style.animationDelay = (Math.random() * 5) + 's';
+                container.appendChild(ember);
+            }
+        }
+        createEmbers();
+
+    </script>
+</body>
+</html>
